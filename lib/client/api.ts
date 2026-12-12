@@ -230,6 +230,8 @@ export type Ao3AddResult =
 export type Ao3AddOptions = {
   /** A pasted link, or a saved copy of the work's page. */
   link?: string;
+  /** The text of a work page copied from the reader's browser. */
+  html?: string;
   file?: File;
   browse: boolean;
   skipNotes?: boolean;
@@ -255,7 +257,13 @@ export async function addAo3(o: Ao3AddOptions): Promise<Ao3AddResult> {
     res = await fetch("/api/ao3", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...common, link: o.link, voice: o.voice, pronList: o.pronList }),
+      body: JSON.stringify({
+        ...common,
+        link: o.link,
+        html: o.html,
+        voice: o.voice,
+        pronList: o.pronList,
+      }),
     });
   }
   const data = (await res.json().catch(() => null)) as (Ao3AddResult & { error?: string }) | null;

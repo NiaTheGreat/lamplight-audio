@@ -296,3 +296,12 @@ test("AO3 link: paste a link on Browse, handle in-progress and locked works, the
   });
   await expect(page).toHaveURL(/\/book\/[a-f0-9]{16}\/narrating/);
 });
+
+test("AO3 link: copy the page from the browser and paste it in", async ({ page }) => {
+  await page.goto("/browse");
+  await page.getByRole("button", { name: "copy the page from your browser instead" }).click();
+  const html = `<html><head><title>Pasted Fic</title></head><body><div id="main"><div class="preface group"><h2 class="title heading">Pasted Fic</h2><h3 class="byline heading"><a rel="author" href="#">e2e author</a></h3></div><dl class="work meta group"><dt class="stats">Stats:</dt><dd class="stats"><dl class="stats"><dt class="chapters">Chapters:</dt><dd class="chapters">1/1</dd></dl></dd></dl><div id="chapters" class="userstuff"><div class="userstuff module" role="article"><p>${"The pasted page came from the reader's own browser, one slow line at a time. ".repeat(3)}</p></div></div></div><a href="https://archiveofourown.org/works/9200">w</a></body></html>`;
+  await page.getByLabel("Pasted AO3 page").fill(html);
+  await page.getByRole("button", { name: "Add page" }).click();
+  await expect(page.getByText("Added “Pasted Fic”.")).toBeVisible();
+});

@@ -3,6 +3,7 @@ import { parseEpub } from "@/lib/epub";
 import { buildWorkEpub } from "@/lib/ao3/epub";
 import { fetchWorkPage, resetAo3Cooldown } from "@/lib/ao3/fetch";
 import { Ao3PageError, parseWorkPage } from "@/lib/ao3/page";
+import { AO3_BOOKMARKLET } from "@/lib/ao3/bookmarklet";
 import { parseAo3Url } from "@/lib/ao3/url";
 import {
   CHALLENGE_PAGE,
@@ -190,5 +191,41 @@ describe("fetchWorkPage", () => {
     expect(calls).toBe(1);
     await fetchWorkPage("7", f, () => 200_000);
     expect(calls).toBe(2);
+  });
+});
+
+describe("fetch diagnostics", () => {
+  beforeEach(() => resetAo3Cooldown());
+
+  it("says what AO3 answered, so a refusal can be told from real throttling", async () => {
+    const f = (async (url: string) =>
+      Object.defineProperty(
+        new Response("Retry later", {
+          status: 429,
+          headers: { server: "cloudflare", "cf-mitigated": "challenge" },
+        }),
+        "url",
+        { value: url },
+      )) as unknown as typeof fetch;
+    await expect(fetchWorkPage("30", f)).rejects.toThrow(
+      /slow down.*AO3 said: status 429, server cloudflare, cf-mitigated challenge/,
+    );
+  });
+
+  it("reports why the connection itself failed", async () => {
+    const f = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    await expect(fetchWorkPage("31", f)).rejects.toThrow(/TypeError: fetch failed/);
+  });
+});
+
+describe("bookmarklet", () => {
+  it("is one line that survives being pasted as a bookmark", () => {
+    expect(AO3_BOOKMARKLET.startsWith("javascript:")).toBe(true);
+    expect(AO3_BOOKMARKLET).not.toMatch(/[\n%]/);
+    expect(AO3_BOOKMARKLET).toContain("view_full_work=true");
+    // It only reads the page and copies it: nothing is sent to another site.
+    expect(AO3_BOOKMARKLET).not.toMatch(/https?:\/\//);
   });
 });

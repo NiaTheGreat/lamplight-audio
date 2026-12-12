@@ -45,12 +45,35 @@ export async function fetchWorkPage(
       redirect: "follow",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    const why = err instanceof Error ? `${err.name}: ${err.message}` : "unknown error";
+    console.warn(`[ao3] work ${workId}: request failed (${why})`);
     throw new Ao3PageError(
-      "Couldn't reach AO3 from the server (it may be down or blocking us). Try again, or save the page in your browser and add the file.",
+      `Couldn't reach AO3 from the server (it may be down or blocking us; ${why}). Try again, or copy the page from your browser and paste it here.`,
       "blocked",
     );
   }
+
+  // What AO3 (or the Cloudflare in front of it) said, kept short: shown with the error and logged,
+  // so a refusal can be told from real throttling.
+  const header = (name: string) => res.headers.get(name);
+  const diag = [
+    `status ${res.status}`,
+    header("server") && `server ${header("server")}`,
+    header("cf-mitigated") && `cf-mitigated ${header("cf-mitigated")}`,
+    header("retry-after") && `retry-after ${header("retry-after")}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const fail = (message: string, kind: Ao3PageError["kind"], body = "") => {
+    const snippet = body
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 160);
+    console.warn(`[ao3] work ${workId}: ${kind} (${diag}) ${res.url} ${snippet}`);
+    return new Ao3PageError(`${message} (AO3 said: ${diag}.)`, kind);
+  };
 
   const host = (() => {
     try {
@@ -60,43 +83,45 @@ export async function fetchWorkPage(
     }
   })();
   if (host && host !== new URL(base()).hostname) {
-    throw new Ao3PageError(
-      "AO3 sent us somewhere unexpected, so nothing was loaded.",
-      "unreadable",
-    );
+    throw fail("AO3 sent us somewhere unexpected, so nothing was loaded.", "unreadable");
   }
   if (/\/users\/login/i.test(res.url)) {
-    throw new Ao3PageError(
-      "This work is only visible to logged-in AO3 members. Open it in your browser, save the page, and add the file here.",
+    throw fail(
+      "This work is only visible to logged-in AO3 members. Open it in your browser, copy the page, and paste it here.",
       "locked",
     );
   }
-  if (res.status === 404) {
-    throw new Ao3PageError("AO3 says that work doesn't exist (or was removed).", "not-found");
-  }
+  const declared = Number(res.headers.get("content-length"));
+  if (declared > MAX_PAGE_BYTES) throw fail("That page is too big to read.", "unreadable");
+  const html = await res.text().catch(() => "");
+  if (html.length > MAX_PAGE_BYTES) throw fail("That page is too big to read.", "unreadable");
+
+  if (res.status === 404)
+    throw fail("AO3 says that work doesn't exist (or was removed).", "not-found", html);
   if (res.status === 429) {
     const wait = Number(res.headers.get("retry-after"));
-    throw new Ao3PageError(
+    throw fail(
       wait > 0
         ? `AO3 asked us to slow down. Try again in about ${Math.ceil(wait / 60)} minute(s).`
         : "AO3 asked us to slow down. Try again in a few minutes.",
       "rate-limited",
+      html,
     );
   }
-  const declared = Number(res.headers.get("content-length"));
-  if (declared > MAX_PAGE_BYTES) {
-    throw new Ao3PageError("That page is too big to read.", "unreadable");
-  }
-  const html = await res.text().catch(() => "");
-  if (html.length > MAX_PAGE_BYTES) {
-    throw new Ao3PageError("That page is too big to read.", "unreadable");
+  // A challenge, "retry later" or login page says why; otherwise it must be a work.
+  try {
+    if (!res.ok && !html.includes("<"))
+      throw new Ao3PageError("AO3 answered with an error.", "blocked");
+    if (html.includes("<")) checkPage(html);
+  } catch (err) {
+    if (err instanceof Ao3PageError) throw fail(err.message, err.kind, html);
+    throw err;
   }
   if (!res.ok) {
-    // A challenge or "retry later" page says why; otherwise report the status.
-    if (html.includes("<")) checkPage(html);
-    throw new Ao3PageError(
-      `AO3 answered with an error (${res.status}). Try again later, or save the page in your browser and add the file.`,
+    throw fail(
+      "AO3 answered with an error. Try again later, or copy the page from your browser and paste it here.",
       "blocked",
+      html,
     );
   }
   recent.set(workId, { at: now(), html });
