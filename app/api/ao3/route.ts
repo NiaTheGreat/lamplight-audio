@@ -8,8 +8,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /**
- * Add an AO3 work. Either JSON `{ link, skipNotes, voice, pronList, browse, allowWip }` (the
- * server loads the work's page once), or multipart form data with a saved copy of the page as
+ * Add an AO3 work. Either JSON `{ link, ... }` (the server loads the work's page once), JSON
+ * `{ html, ... }` (a page copied from the reader's own browser, with the same options), or multipart form data with a saved copy of the page as
  * `file` (for locked works, or when AO3 won't talk to the server). Answers `{status: "added" |
  * "exists" | "wip", ...}`; a work still in progress is only added with `allowWip`.
  */
@@ -24,10 +24,17 @@ export async function POST(req: Request) {
 
   if ((req.headers.get("content-type") ?? "").includes("application/json")) {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body.link !== "string") {
+    if (!body || (typeof body.link !== "string" && typeof body.html !== "string")) {
       return NextResponse.json({ error: "Paste a link to an AO3 work." }, { status: 400 });
     }
-    link = body.link;
+    if (typeof body.html === "string") {
+      if (body.html.length > MAX_PAGE_BYTES) {
+        return NextResponse.json({ error: "That page is too big to read." }, { status: 413 });
+      }
+      html = body.html;
+    } else {
+      link = body.link as string;
+    }
     skipNotes = body.skipNotes !== false;
     voice = sanitizeVoice(body.voice);
     pronChoice = body.pronList;

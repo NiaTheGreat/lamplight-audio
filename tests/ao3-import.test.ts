@@ -77,4 +77,13 @@ describe("importAo3", () => {
     ).rejects.toThrow(/doesn't look like a link/);
     expect(calls).toBe(0);
   });
+
+  it("adds a page copied from the reader's browser without asking AO3", async () => {
+    const r = await importAo3({
+      ...base,
+      html: TWO_CHAPTERS.replace(/4001737/g, "4242"),
+    });
+    expect(r.status).toBe("added");
+    expect(calls).toBe(0);
+  });
 });

@@ -51,7 +51,7 @@ export function checkPage(html: string): void {
   const title = clean($("title").first().text());
   if (/just a moment|attention required|are you a robot|verify you are human/i.test(title)) {
     throw new Ao3PageError(
-      "AO3 asked the server to prove it's a person, so it couldn't load the work. Save the page in your browser and add the file here instead.",
+      "AO3 asked the server to prove it's a person, so it couldn't load the work. Copy the page from your browser and paste it into Lamplight instead.",
       "blocked",
     );
   }
@@ -70,7 +70,7 @@ export function checkPage(html: string): void {
       /new session/i.test(title)
     ) {
       throw new Ao3PageError(
-        "This work is only visible to logged-in AO3 members. Open it in your browser, save the page, and add the file here.",
+        "This work is only visible to logged-in AO3 members. Open it in your browser, copy the page, and paste it into Lamplight.",
         "locked",
       );
     }
