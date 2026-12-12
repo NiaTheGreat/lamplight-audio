@@ -1,5 +1,6 @@
 "use client";
 
+import { AddFromAo3 } from "@/components/AddFromAo3";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { PronLists } from "@/lib/pronunciation/pronlists";
@@ -193,6 +194,17 @@ export default function AddFic() {
           </p>
         ) : null}
       </div>
+
+      <AddFromAo3
+        browse={false}
+        skipNotes={skipNotes}
+        voice={voice}
+        pronList={listChoice || undefined}
+        onDone={async (id) => {
+          await p.refreshLibrary();
+          router.push(`/book/${id}/narrating`);
+        }}
+      />
 
       <div className="section">
         <div className="eyebrow">While reading it aloud</div>

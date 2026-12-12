@@ -2,6 +2,8 @@
 
 **"That doesn't look like an EPUB."** The file must end in `.epub`. Other formats are not supported.
 
+**An AO3 link won't add.** The message says why. "Only visible to logged-in members": the work is locked, so save the page in your browser and use **add a saved page instead**. "Asked to prove it's a person", "couldn't reach AO3" or an error status: AO3 is blocking or slowing the server; wait a few minutes or use a saved page. "N of M chapters": the saved page had only some chapters; open **Entire Work** and save again. "Doesn't look like a link to an AO3 work": series, user and other-site links are not accepted.
+
 **Large EPUBs fail with a message about CORS.** Add the CORS rule from [Deployment](deployment.md) to your R2 bucket. Files under about 4 MB do not need it.
 
 **Notes or summaries are being read aloud.** Check that **Skip notes and summaries** was on when the book was added. If it was, the EPUB's structure may not be recognised: see [EPUB parsing](epub-parsing.md) for how to report or fix it.

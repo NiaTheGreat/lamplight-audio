@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { AddFromAo3 } from "@/components/AddFromAo3";
 import { DetailSheet } from "@/components/browse/DetailSheet";
 import { FicCard } from "@/components/browse/FicCard";
 import { FilterPanel, lengthLabel } from "@/components/browse/FilterPanel";
@@ -45,6 +46,7 @@ function Browse() {
   const [sheet, setSheet] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
+  const [ao3Note, setAo3Note] = useState("");
 
   const filters = useMemo(() => parseFilters(new URLSearchParams(params.toString())), [params]);
   const setFilters = (patch: Partial<Filters>) => {
@@ -182,6 +184,22 @@ function Browse() {
           onChange={(e) => void addFiles(e.target.files)}
         />
       </div>
+
+      <AddFromAo3
+        browse
+        onDone={async (_id, title, existed) => {
+          setAo3Note(existed ? `“${title}” is already in your library.` : `Added “${title}”.`);
+          await data.reload();
+        }}
+      />
+      {ao3Note ? (
+        <div className="banner" role="status">
+          <span className="grow">{ao3Note}</span>
+          <button className="icon-btn" aria-label="Dismiss" onClick={() => setAo3Note("")}>
+            <Icon name="close" />
+          </button>
+        </div>
+      ) : null}
 
       {uploads.length > 0 ? (
         <div className="banner bw-uploads" role="status">

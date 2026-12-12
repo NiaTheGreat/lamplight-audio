@@ -117,3 +117,32 @@
   transform: translateX(24px);
   background: var(--amber-ink);
 }
+
+/* ---------- Add from an AO3 link ---------- */
+
+.ao3-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ao3-row .bw-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ao3-help {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 10px 0 0;
+}
+
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--amber);
+  text-decoration: underline;
+  cursor: pointer;
+}

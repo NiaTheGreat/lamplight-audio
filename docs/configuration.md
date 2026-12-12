@@ -44,4 +44,4 @@ Leave empty locally; audio is then cached in `./.cache`.
 
 ## Testing
 
-`OPENAI_BASE_URL`, `DEEPINFRA_BASE_URL` and `ELEVENLABS_BASE_URL` point a provider at a mock server. Tests must never call the real OpenAI API.
+`OPENAI_BASE_URL`, `DEEPINFRA_BASE_URL` and `ELEVENLABS_BASE_URL` point a provider at a mock server. `AO3_BASE_URL` does the same for the AO3 link import (the browser tests use a stand-in; leave it unset in production). Tests must never call the real OpenAI API or AO3.

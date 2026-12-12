@@ -37,6 +37,10 @@ Word count falls back to counting the parsed text (within a fraction of a percen
 
 Files exported by tools other than AO3's own download may carry only the package-file details: no rating, tags, dates or complete flag. Those fields then stay empty rather than guessed. Reading details never touches `text`, the book id or the audio cache keys.
 
+## Works added from an AO3 link
+
+`lib/ao3/` builds the EPUB itself from AO3's work page (`page.ts` reads the HTML, `epub.ts` writes the EPUB with a work-info preface and one file per chapter, `fetch.ts` loads the page). Chapter summaries and notes are written inside `.meta` groups, which the note skipping above already removes, so they are not narrated. The same page gives the same bytes, so the book id is stable. If AO3 changes its page markup, `tests/ao3.test.ts` and `tests/fixtures/ao3-work.ts` are where to add the new shape.
+
 ## Limits
 
 The heuristics were written against a small number of real EPUBs. Other EPUBs (series, many chapters, unusual markup) may leak notes into the narration.
