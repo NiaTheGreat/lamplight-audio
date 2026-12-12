@@ -59,6 +59,7 @@ Never change the cache key for plain OpenAI voice names. `tests/cachekeys.test.t
 | `READER_ENABLED` | no | `false` turns the optional reader off (default on); see docs/reader.md |
 | `CACHE_DIR` | no | Local cache folder (default `./.cache`) |
 | `OPENAI_BASE_URL`, `DEEPINFRA_BASE_URL`, `ELEVENLABS_BASE_URL` | no | Point a provider at a mock server (tests do this) |
+| `AO3_BASE_URL` | no | Point the AO3 link import at a stand-in (browser tests do this); leave unset in production |
 | `E2E_CHROMIUM`, `FAKE_OPENAI_PORT` | no | Browser test setup |
 
 Never commit secrets. `.env.local` is gitignored.

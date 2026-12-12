@@ -212,3 +212,55 @@ export async function saveReading(update: {
     return null;
   }
 }
+
+// ---------- AO3 link import ----------
+
+export type Ao3AddResult =
+  | { status: "added"; book: BookSummary; words?: number; complete: boolean }
+  | { status: "exists"; id: string; title: string }
+  | {
+      status: "wip";
+      title: string;
+      author?: string;
+      chaptersPosted?: number;
+      chaptersTotal?: number;
+      words?: number;
+    };
+
+export type Ao3AddOptions = {
+  /** A pasted link, or a saved copy of the work's page. */
+  link?: string;
+  file?: File;
+  browse: boolean;
+  skipNotes?: boolean;
+  voice?: string;
+  pronList?: string;
+  allowWip?: boolean;
+};
+
+/** Add an AO3 work from a link (the server loads the page once) or from a saved page. */
+export async function addAo3(o: Ao3AddOptions): Promise<Ao3AddResult> {
+  const common = { skipNotes: o.skipNotes !== false, browse: o.browse, allowWip: !!o.allowWip };
+  let res: Response;
+  if (o.file) {
+    const form = new FormData();
+    form.append("file", o.file);
+    form.append("skipNotes", String(common.skipNotes));
+    form.append("browse", String(common.browse));
+    form.append("allowWip", String(common.allowWip));
+    if (o.voice) form.append("voice", o.voice);
+    if (o.pronList) form.append("pronList", o.pronList);
+    res = await fetch("/api/ao3", { method: "POST", body: form });
+  } else {
+    res = await fetch("/api/ao3", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...common, link: o.link, voice: o.voice, pronList: o.pronList }),
+    });
+  }
+  const data = (await res.json().catch(() => null)) as (Ao3AddResult & { error?: string }) | null;
+  if (!res.ok || !data) {
+    throw new ApiError(data?.error ?? `Couldn't add that work (${res.status}).`, res.status);
+  }
+  return data;
+}

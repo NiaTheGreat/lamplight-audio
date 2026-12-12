@@ -6,6 +6,8 @@ Browse is a second view of your library, beside the Shelf. The **Shelf** is what
 
 **Add EPUBs** (top of Browse) takes any number of files at once and adds them one after another with a progress line; a file that fails is listed with the reason and the rest carry on. Files over about 4 MB go straight to storage first, as on the Add page (see [Adding books](adding-books.md)). The same EPUB twice is one fic.
 
+**From AO3** (also at the top of Browse) adds a work from a pasted link; see [Adding books](adding-books.md#from-an-ao3-link). It is also Browse only.
+
 A fic added here is **Browse only**: it is not on the Shelf, and narration is not started. It uses the default narrator and the default pronunciation list, and the narrator can be changed when you press **Narrate…**. Skip-notes is on. The EPUB and the reader's formatted copy are kept, so **Read** always shows the EPUB's own text and formatting.
 
 The Add page (**Add a fic** on the Shelf) still adds straight to the Shelf, with a narrator and list chosen up front. Those fics appear in Browse too.

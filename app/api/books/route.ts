@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
-import { parseEpub } from "@/lib/epub";
-import { getSettings, sanitizeVoice } from "@/lib/storage/settings";
-import { deleteObject, getObject, listKeys, putObject } from "@/lib/storage/storage";
-import { listForUpload } from "@/lib/pronunciation/pronlists";
+import { addEpubBook } from "@/lib/storage/addbook";
+import { sanitizeVoice } from "@/lib/storage/settings";
+import { deleteObject, getObject, listKeys } from "@/lib/storage/storage";
 import { isUploadKey } from "@/lib/storage/uploads";
-import { readerEnabled } from "@/lib/reader/flag";
-import { saveReaderBook } from "@/lib/reader/store";
-import { toItem, upsertItem } from "@/lib/catalog/store";
-import { BOOK_ID_RE, summarize, type Book, type LibraryEntry } from "@/lib/types";
+import { BOOK_ID_RE, type LibraryEntry } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -111,48 +107,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const reading = readerEnabled();
-    const book = await parseEpub(buf, { skipNotes, format: reading, meta: true });
-    // The reader's formatted copy is kept apart from the book (see lib/reader/store.ts).
-    const readerParas = book.chapters.map((c) => c.paras ?? []);
-    for (const c of book.chapters) delete c.paras;
-    // The work's details go to the catalog, not into the saved book.
-    const meta = book.meta;
-    delete book.meta;
-    // A book keeps the voice it was first added with, so it never changes mid-story.
-    const existing = await getObject(`books/${book.id}.json`);
-    const previous = existing ? (JSON.parse(existing.toString("utf8")) as Book) : undefined;
-    book.voice = previous?.voice ?? chosenVoice ?? (await getSettings()).voice;
-    if (previous) {
-      // Adding the same EPUB again keeps what's been set up for it.
-      book.pronList = previous.pronList;
-      book.pronunciations = previous.pronunciations;
-      book.frozen = previous.frozen;
-    } else {
-      // The chosen (or automatic) list is copied in now; later edits to the list don't reach this fic.
-      const list = await listForUpload(pronChoice);
-      if (list) book.pronList = { id: list.id, name: list.name, lines: list.lines };
-    }
-    await putObject(`books/${book.id}.json`, JSON.stringify(book), "application/json");
-    // A re-upload can change a chapter's text (e.g. the notes setting), so forget where its audio was.
-    await deleteObject(`keys/${book.id}.json`).catch(() => {});
-    const entry: LibraryEntry = {
-      id: book.id,
-      title: book.title,
-      author: book.author,
-      chapterCount: book.chapters.length,
-      voice: book.voice,
-      addedAt: Date.now(),
-      chars: book.chapters.map((c) => c.text.length),
-    };
-    // A fic added through Browse stays off the Shelf (and one already on it is left as it is).
-    if (!browseOnly) {
-      await putObject(`library/${book.id}.json`, JSON.stringify(entry), "application/json");
-    }
-    if (meta) await upsertItem(toItem(book, meta, entry.addedAt), meta.summary);
-    // The reader keeps the EPUB and its formatted chapters. It must never stop a book being added.
-    if (reading) await saveReaderBook(book.id, buf, readerParas).catch(() => {});
-    return NextResponse.json(summarize(book));
+    return NextResponse.json(
+      await addEpubBook(buf, { skipNotes, voice: chosenVoice, pronChoice, browseOnly }),
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Couldn't read that EPUB.";
     return NextResponse.json({ error: message }, { status: 422 });

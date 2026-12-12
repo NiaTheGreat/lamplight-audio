@@ -42,6 +42,8 @@ export default defineConfig({
         APP_PASSWORD: PASSWORD,
         OPENAI_API_KEY: "e2e-key",
         OPENAI_BASE_URL: `http://127.0.0.1:${FAKE_PORT}/v1`,
+        // The AO3 link import reads this stand-in instead of the real site.
+        AO3_BASE_URL: `http://127.0.0.1:${FAKE_PORT}`,
         CACHE_DIR: ".e2e-cache",
         DEEPINFRA_API_KEY: "",
         ELEVENLABS_API_KEY: "",

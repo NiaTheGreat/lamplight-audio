@@ -250,3 +250,49 @@ test("browse: add EPUBs, filter them, read one, then narrate it", async ({ page 
   await page.goto("/");
   await expect(page.getByText("Browse Fic One")).toBeVisible();
 });
+
+test("AO3 link: paste a link on Browse, handle in-progress and locked works, then read a saved page", async ({
+  page,
+}) => {
+  await page.goto("/browse");
+  const box = page.getByLabel("AO3 work link");
+
+  // A finished work: read from the link, added to Browse (not the shelf).
+  await box.fill("https://archiveofourown.org/works/9001/chapters/55");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Added “Linked Fic 9001”.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Linked Fic 9001" })).toBeVisible();
+
+  // The same link again: found by its AO3 number.
+  await box.fill("archiveofourown.org/works/9001");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("“Linked Fic 9001” is already in your library.")).toBeVisible();
+
+  // A work that isn't finished asks first.
+  await box.fill("archiveofourown.org/works/9002");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("isn't finished")).toBeVisible();
+  await page.getByRole("button", { name: "Add anyway" }).click();
+  await expect(page.getByRole("button", { name: "Linked Fic 9002" })).toBeVisible();
+
+  // A locked work says so and points at the saved-page route.
+  await box.fill("archiveofourown.org/works/9003");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("p.error")).toContainText("logged-in AO3 members");
+
+  // Not an AO3 link.
+  await box.fill("https://example.com/works/1");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("p.error")).toContainText("doesn't look like a link");
+
+  // A saved page goes in as a file, and the Add screen puts it on the shelf.
+  await page.goto("/add");
+  await page.getByLabel("Choose a saved AO3 page").setInputFiles({
+    name: "work.html",
+    mimeType: "text/html",
+    buffer: Buffer.from(
+      `<html><head><title>Saved Fic</title></head><body><div id="main"><div class="preface group"><h2 class="title heading">Saved Fic</h2><h3 class="byline heading"><a rel="author" href="#">e2e author</a></h3></div><dl class="work meta group"><dt class="stats">Stats:</dt><dd class="stats"><dl class="stats"><dt class="chapters">Chapters:</dt><dd class="chapters">1/1</dd></dl></dd></dl><div id="chapters" class="userstuff"><div class="userstuff module" role="article"><p>${"The saved page was read in a quiet room, one slow sentence at a time. ".repeat(3)}</p></div></div></div><a href="https://archiveofourown.org/works/9100">w</a></body></html>`,
+    ),
+  });
+  await expect(page).toHaveURL(/\/book\/[a-f0-9]{16}\/narrating/);
+});
