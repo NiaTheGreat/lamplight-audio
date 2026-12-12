@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { AO3_BOOKMARKLET } from "@/lib/ao3/bookmarklet";
-import { addAo3, type Ao3AddOptions, type Ao3AddResult } from "@/lib/client/api";
+import { parseAo3Url } from "@/lib/ao3/url";
+import { addAo3, ApiError, type Ao3AddOptions, type Ao3AddResult } from "@/lib/client/api";
 
 type Props = {
   /** Browse keeps the fic off the Shelf until it is narrated; the Add screen puts it on the Shelf. */
@@ -14,39 +15,53 @@ type Props = {
   onDone: (id: string, title: string, existed: boolean) => void | Promise<void>;
 };
 
-/** "Paste an AO3 link" box, with a saved-page (.html) fallback for locked works or a blocked server. */
+/**
+ * Adding an AO3 work. AO3's Cloudflare often refuses the server (a 429 to Vercel's shared
+ * addresses), so the main way in is the reader's own browser: open the work, tap a bookmark that
+ * copies the page, paste it here. Trying the link from the server is the secondary way.
+ */
 export function AddFromAo3({ browse, skipNotes, voice, pronList, onDone }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pasteOpen, setPasteOpen] = useState(false);
   const [pasted, setPasted] = useState("");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+  const [refused, setRefused] = useState(false);
   const [wip, setWip] = useState<{
     req: Partial<Ao3AddOptions>;
     info: Extract<Ao3AddResult, { status: "wip" }>;
   } | null>(null);
 
+  const workId = parseAo3Url(link);
+  const openUrl = workId
+    ? `https://archiveofourown.org/works/${workId}?view_full_work=true&view_adult=true`
+    : null;
+
   async function run(req: Partial<Ao3AddOptions>) {
     setError("");
+    setRefused(false);
     setWip(null);
     setBusy(true);
     try {
       const r = await addAo3({ browse, skipNotes, voice, pronList, ...req });
       if (r.status === "wip") {
         setWip({ req, info: r });
-      } else if (r.status === "exists") {
-        await onDone(r.id, r.title, true);
-        setLink("");
-        setPasted("");
       } else {
-        await onDone(r.book.id, r.book.title, false);
+        if (r.status === "exists") await onDone(r.id, r.title, true);
+        else await onDone(r.book.id, r.book.title, false);
         setLink("");
         setPasted("");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't add that work.");
+      // AO3 turning the server away isn't something to retry: point at the browser route.
+      if (err instanceof ApiError && (err.kind === "rate-limited" || err.kind === "blocked")) {
+        setRefused(true);
+        pasteRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+        pasteRef.current?.focus({ preventScroll: true });
+      }
     } finally {
       setBusy(false);
     }
@@ -55,6 +70,36 @@ export function AddFromAo3({ browse, skipNotes, voice, pronList, onDone }: Props
   return (
     <div className="section ao3-box">
       <div className="eyebrow">From AO3</div>
+      <p className="muted ao3-help" style={{ marginTop: 8 }}>
+        AO3 often turns the server away, so the sure way is to copy the work from your own browser.
+      </p>
+
+      <ol className="muted ao3-help ao3-steps">
+        <li>
+          Once: make a bookmark of any page in your browser, edit it, and paste this code as its
+          address.{" "}
+          <button
+            type="button"
+            className="linklike"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(AO3_BOOKMARKLET)
+                .then(() => setCopied(true))
+                .catch(() => setError("Couldn't copy. Allow clipboard access and try again."));
+            }}
+          >
+            {copied ? "Copied the bookmark code" : "Copy the bookmark code"}
+          </button>
+        </li>
+        <li>
+          Open the work on AO3 (paste its link below to get a button for that), then run the
+          bookmark from your browser&apos;s <strong>Bookmarks list</strong>. Typing it in the
+          address bar doesn&apos;t work: Safari says &ldquo;JavaScript is not allowed to be used
+          this way.&rdquo;
+        </li>
+        <li>It copies the whole work. Paste it here and press Add page.</li>
+      </ol>
+
       <form
         className="ao3-row"
         onSubmit={(e) => {
@@ -68,28 +113,49 @@ export function AddFromAo3({ browse, skipNotes, voice, pronList, onDone }: Props
           inputMode="url"
           autoCapitalize="none"
           autoCorrect="off"
-          placeholder="Paste an AO3 work link"
+          placeholder="AO3 work link"
           aria-label="AO3 work link"
           value={link}
           disabled={busy}
           onChange={(e) => setLink(e.target.value)}
         />
-        <button className="btn primary" type="submit" disabled={busy || !link.trim()}>
-          {busy ? "Reading…" : "Add"}
-        </button>
+        {openUrl ? (
+          <a className="btn" href={openUrl} target="_blank" rel="noreferrer">
+            Open on AO3
+          </a>
+        ) : null}
       </form>
+
+      <div className="ao3-paste">
+        <textarea
+          ref={pasteRef}
+          className="bw-input ao3-textarea"
+          aria-label="Pasted AO3 page"
+          placeholder="Paste the copied page here"
+          value={pasted}
+          disabled={busy}
+          onChange={(e) => setPasted(e.target.value)}
+        />
+        <button
+          className={`btn ${refused || pasted.trim().length >= 200 ? "primary" : ""}`}
+          disabled={busy || pasted.trim().length < 200}
+          onClick={() => void run({ html: pasted })}
+        >
+          {busy ? "Reading…" : "Add page"}
+        </button>
+      </div>
+
       <p className="muted ao3-help">
-        The whole work is read from AO3 once and made into a book here. If AO3 won&apos;t let the
-        server in, or the work is locked,{" "}
+        Or{" "}
         <button
           type="button"
           className="linklike"
-          disabled={busy}
-          onClick={() => setPasteOpen((v) => !v)}
+          disabled={busy || !link.trim()}
+          onClick={() => void run({ link })}
         >
-          copy the page from your browser instead
+          let the server try the link
         </button>{" "}
-        or{" "}
+        (it often can&apos;t), or{" "}
         <button
           type="button"
           className="linklike"
@@ -100,45 +166,6 @@ export function AddFromAo3({ browse, skipNotes, voice, pronList, onDone }: Props
         </button>
         .
       </p>
-      {pasteOpen ? (
-        <div className="ao3-paste">
-          <ol className="muted ao3-help">
-            <li>
-              Once: make a bookmark in your browser (any page), then edit its address and paste the
-              code from the button below.{" "}
-              <button
-                type="button"
-                className="linklike"
-                onClick={() => {
-                  void navigator.clipboard
-                    ?.writeText(AO3_BOOKMARKLET)
-                    .then(() => setCopied(true))
-                    .catch(() => setError("Couldn't copy. Allow clipboard access and try again."));
-                }}
-              >
-                {copied ? "Copied the bookmark code" : "Copy the bookmark code"}
-              </button>
-            </li>
-            <li>Open the work on AO3 and tap that bookmark. It copies the whole work.</li>
-            <li>Paste it here and press Add page.</li>
-          </ol>
-          <textarea
-            className="bw-input ao3-textarea"
-            aria-label="Pasted AO3 page"
-            placeholder="Paste the copied page here"
-            value={pasted}
-            disabled={busy}
-            onChange={(e) => setPasted(e.target.value)}
-          />
-          <button
-            className="btn"
-            disabled={busy || pasted.trim().length < 200}
-            onClick={() => void run({ html: pasted })}
-          >
-            {busy ? "Reading…" : "Add page"}
-          </button>
-        </div>
-      ) : null}
       <input
         ref={fileRef}
         type="file"
@@ -172,6 +199,9 @@ export function AddFromAo3({ browse, skipNotes, voice, pronList, onDone }: Props
       {error ? (
         <p className="error" role="alert">
           {error}
+          {refused
+            ? " Use the steps above: copy the work from your browser and paste it here."
+            : ""}
         </p>
       ) : null}
     </div>

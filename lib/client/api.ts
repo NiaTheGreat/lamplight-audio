@@ -23,6 +23,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Why the AO3 import failed, when the server said (e.g. "blocked", "rate-limited", "locked"). */
+    readonly kind?: string,
   ) {
     super(message);
   }
@@ -266,9 +268,14 @@ export async function addAo3(o: Ao3AddOptions): Promise<Ao3AddResult> {
       }),
     });
   }
-  const data = (await res.json().catch(() => null)) as (Ao3AddResult & { error?: string }) | null;
+  const data = (await res.json().catch(() => null)) as
+    (Ao3AddResult & { error?: string; kind?: string }) | null;
   if (!res.ok || !data) {
-    throw new ApiError(data?.error ?? `Couldn't add that work (${res.status}).`, res.status);
+    throw new ApiError(
+      data?.error ?? `Couldn't add that work (${res.status}).`,
+      res.status,
+      data?.kind,
+    );
   }
   return data;
 }

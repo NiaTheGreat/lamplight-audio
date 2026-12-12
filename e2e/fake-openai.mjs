@@ -35,6 +35,14 @@ createServer((req, res) => {
     return;
   }
   const work = req.url?.match(/^\/works\/(\d+)/);
+  if (work && work[1] === "9004") {
+    // What AO3's Cloudflare answers a throttled address.
+    res.statusCode = 429;
+    res.setHeader("Server", "cloudflare");
+    return void res.end(
+      "<html><head><title>Retry later</title></head><body>Retry later</body></html>",
+    );
+  }
   if (work) {
     res.setHeader("Content-Type", "text/html");
     return void res.end(ao3Page(work[1]));

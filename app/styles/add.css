@@ -147,6 +147,11 @@
   cursor: pointer;
 }
 
+.ao3-row .btn {
+  white-space: nowrap;
+  text-decoration: none;
+}
+
 .ao3-paste {
   margin-top: 12px;
   display: flex;
@@ -154,9 +159,13 @@
   gap: 10px;
 }
 
-.ao3-paste ol {
-  margin: 0;
+.ao3-steps {
+  margin: 10px 0 0;
   padding-left: 20px;
+}
+
+.ao3-steps li {
+  margin-bottom: 6px;
 }
 
 .ao3-textarea {
