@@ -17,7 +17,7 @@ Open http://localhost:3000. Locally, parsed books and audio are cached in `./.ca
 
 ## Your first book
 
-1. Open **Browse** and choose **Add EPUBs** to add one or many fics to your library (free, nothing is narrated), or paste an AO3 work link in the **From AO3** box, or use **Add a fic** on the Shelf to add one straight to the Shelf and pick its narrator. In Browse, press **Narrate…** on the fic you want.
+1. Open **Browse** and choose **Add EPUBs** to add one or many fics to your library (free, nothing is narrated), or copy an AO3 work into the **From AO3** box, or use **Add a fic** on the Shelf to add one straight to the Shelf and pick its narrator. In Browse, press **Narrate…** on the fic you want.
    The Add page: choose an EPUB (or drop it on the box).
 2. Pick a narrator and, optionally, a [pronunciation list](pronunciations.md).
 3. Leave **Skip notes and summaries** on unless you want them read aloud.
